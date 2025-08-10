@@ -1,0 +1,93 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   parsing.c                                          :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: ican <ican@student.42.fr>                  +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2025/08/05 20:18:28 by teraslan          #+#    #+#             */
+/*   Updated: 2025/08/10 14:32:12 by ican             ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "minishell.h"
+
+static int	add_arg(char **args, int index, char *token)
+{
+	args[index] = mem_absorb(ft_strdup(token));
+	if (!args[index])
+		return (0);
+	return (1);
+}
+
+static int	check_and_handle_redirect(t_mini *mini, char **tokens, int *i)
+{
+	char	*tmp_token;
+
+	tmp_token = tokens[*i];
+	if (ft_strncmp(tmp_token, "<", 2) == 0 && tokens[*i + 1])
+		return (handle_infile(mini, tokens, i));
+	if (ft_strncmp(tmp_token, ">>", 3) == 0 && tokens[*i + 1])
+		return (handle_outfile(mini, tokens, i, 1));
+	if (ft_strncmp(tmp_token, ">", 2) == 0 && tokens[*i + 1])
+		return (handle_outfile(mini, tokens, i, 0));
+	if (ft_strncmp(tmp_token, "<<", 3) == 0 && tokens[*i + 1])
+		return (handle_heredoc(mini, tokens, i));
+	return (0);
+}
+
+int	handle_tokens(t_mini *mini, char **tmp_args, int *count, int *i)
+{
+	char	*token;
+	int		redirect_result;
+
+	token = mini->tokens[*i];
+	redirect_result = check_and_handle_redirect(mini, mini->tokens, i);
+	if (redirect_result == 1)
+		return (1);
+	else if (redirect_result == -1)
+	{
+		mini->parsing_error = 1;
+		mini->last_exit_code = 1;
+		(*i)++;
+		return (1);
+	}
+	if (ft_strncmp(token, "|", 2) == 0)
+	{
+		create_next_command(mini, mini->tokens, *i);
+		return (2);
+	}
+	if (!add_arg(tmp_args, *count, token))
+		return (-1);
+	(*count)++;
+	(*i)++;
+	return (0);
+}
+
+static char	**alloc_args(int max_count)
+{
+	char	**args;
+	int		i;
+
+	args = mem_malloc(sizeof(char *) * (max_count + 1));
+	if (!args)
+		return (NULL);
+	i = 0;
+	while (i <= max_count)
+		args[i++] = NULL;
+	return (args);
+}
+
+void	parsing(t_mini *mini)
+{
+	char	**tmp_args;
+
+	tmp_args = alloc_args(mini->token_count);
+	if (!tmp_args)
+	{
+		mini->last_exit_code = 1;
+		return ;
+	}
+	parse_tokens_and_fill_args(mini, tmp_args);
+	mini->args = tmp_args;
+}
